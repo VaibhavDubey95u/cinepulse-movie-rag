@@ -158,6 +158,8 @@ code {
 
 .example-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
+.mobile-examples-strip { display: none; }
+
 .dataset-caption {
     margin-top: 0.35rem;
     font-size: 0.72rem;
@@ -767,7 +769,58 @@ code {
     .message { max-width: 96%; gap: 0.6rem; min-width: 0; }
     .avatar { width: 28px; height: 28px; font-size: 0.68rem; border-radius: 8px; }
     .bubble { padding: 0.78rem 0.92rem; font-size: 0.88rem; min-width: 0; max-width: 100%; }
-    .input-container { padding: 0.75rem 0.9rem 1rem; }
+    .input-container { padding: 0.55rem 0.9rem 0.95rem; }
+    .mobile-examples-strip {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        padding: 0.55rem 0.9rem 0;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+        flex-shrink: 0;
+        background: linear-gradient(to top, rgba(10, 10, 15, 0.92), transparent);
+    }
+    .mobile-examples-label {
+        font-size: 0.66rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+    }
+    .mobile-examples-scroll {
+        display: flex;
+        flex-direction: row;
+        gap: 0.45rem;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+        padding-bottom: 0.15rem;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+    .mobile-examples-scroll::-webkit-scrollbar { display: none; }
+    .example-btn.mobile-chip {
+        width: auto;
+        flex: 0 0 auto;
+        margin-bottom: 0;
+        padding: 0.42rem 0.72rem;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        line-height: 1.2;
+        white-space: nowrap;
+        border-color: rgba(99, 102, 241, 0.28);
+        background: rgba(99, 102, 241, 0.08);
+        color: #e2e8f0;
+    }
+    .example-btn.mobile-chip:active:not(:disabled) {
+        background: rgba(99, 102, 241, 0.22);
+        border-color: rgba(99, 102, 241, 0.55);
+    }
     #queryInput { padding: 0.85rem 3.2rem 0.85rem 0.95rem; font-size: 0.9rem; }
     #sendBtn { right: 0.45rem; width: 34px; height: 34px; }
     .card { padding: 1rem; border-radius: 12px; }
