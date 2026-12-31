@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="CinePulse AI — Graph-Augmented Movie Discovery powered by Neo4j Knowledge Graphs, Pinecone Vector Search, and AI API Bank.">
+    <title>CinePulse AI — Movie Explorer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                <span class="icon" aria-hidden="true">🎬</span>
+                <div>
+                    <h2>CinePulse AI</h2>
+                    <p class="subtitle">Graph-Augmented Movie Discovery</p>
+                </div>
+            </div>
+
+            <nav class="nav-menu" aria-label="Primary Navigation">
+                <button type="button" class="nav-btn active" data-view="chat">
+                    <span class="nav-icon" aria-hidden="true">💬</span>
+                    <span>Chat Explorer</span>
+                </button>
+                <button type="button" class="nav-btn" data-view="studio">
+                    <span class="nav-icon" aria-hidden="true">📄</span>
+                    <span>PDF Knowledge Studio</span>
+                </button>
+                <button type="button" class="nav-btn" data-view="status">
+                    <span class="nav-icon" aria-hidden="true">📊</span>
+                    <span>DB &amp; System Status</span>
+                </button>
+            </nav>
+
+            <div class="example-queries" id="sidebarExamples">
+                <h3>Try asking:</h3>
+                <button type="button" class="example-btn">List top Thriller movies in the catalog.</button>
+                <button type="button" class="example-btn">What movies did Naomi Bennett direct?</button>
+                <button type="button" class="example-btn">Find movies exploring Technology and Isolation.</button>
+                <button type="button" class="example-btn">Recommend something tense about justice and sacrifice.</button>
+                <p class="dataset-caption">Grounded in the indexed 929-movie PDF catalog (genres, directors, themes &amp; vectors).</p>
+            </div>
+
+            <div class="sidebar-footer">
+                <button type="button" class="health-pill" id="sidebarHealthBtn" title="View DB & System Status">
+                    <span class="status-dot" id="sidebarHealthDot"></span>
+                    <span id="sidebarHealthText">Checking server…</span>
+                </button>
+
+                <div class="tech-stack">
+                    <div class="tech-tag neo4j">Neo4j</div>
+                    <div class="tech-tag pinecone">Pinecone</div>
+                    <div class="tech-tag llm">AI API Bank</div>
+                    <div class="tech-tag sse">SSE</div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Workspace -->
+        <main class="main-workspace">
+            <!-- VIEW 1: Chat Explorer -->
+            <section class="view-panel active" id="view-chat" aria-label="Chat Explorer">
+                <header class="view-header">
+                    <div>
+                        <h1>CinePulse AI Recommendation Engine</h1>
+                        <p>Hybrid Graph-RAG &amp; Vector Search with live stage streaming.</p>
+                    </div>
+                    <button type="button" class="secondary-btn" id="clearChatBtn">Clear chat</button>
+                </header>
+
+                <div class="messages" id="chatMessages">
+                    <div class="message bot-message" data-welcome="true">
+                        <div class="avatar">AI</div>
+                        <div class="bubble">
+                            <p>Welcome to CinePulse AI! I'm your movie discovery assistant. Ask about directors, actors, genres, awards, or describe the vibe you want to watch next.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="input-container">
+                    <form id="chatForm">
+                        <input type="text" id="queryInput" placeholder="Ask about movies, actors, genres, or recommendations..." autocomplete="off" maxlength="2000">
+                        <button type="submit" id="sendBtn" aria-label="Send message">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- VIEW 2: PDF Knowledge Studio -->
+            <section class="view-panel" id="view-studio" aria-label="PDF Knowledge Studio">
+                <header class="view-header">
+                    <div>
+                        <h1>PDF Knowledge Studio</h1>
+                        <p>Upload a movie dataset PDF to extract entities, update Neo4j, and upsert 3072-dim Pinecone vectors with checkpoint/resume.</p>
+                    </div>
+                    <button type="button" class="secondary-btn" id="refreshJobsBtn">Refresh jobs</button>
+                </header>
+
+                <div class="panel-scroll">
+                    <div class="card upload-card">
+                        <div class="dropzone" id="pdfDropzone" tabindex="0" role="button" aria-label="Upload PDF file">
+                            <input type="file" id="pdfFileInput" accept=".pdf,application/pdf" hidden>
+                            <div class="dropzone-icon" aria-hidden="true">📥</div>
+                            <p class="dropzone-title">Drop a PDF here or click to browse</p>
+                            <p class="dropzone-sub" id="selectedFileLabel">Supports PDF files up to 15 MB · Saved locally to gitignored <code>uploads/</code></p>
+                        </div>
+
+                        <div class="upload-actions">
+                            <button type="button" class="primary-btn" id="startUploadBtn" disabled>Upload &amp; Start Indexing</button>
+                            <button type="button" class="secondary-btn" id="startSampleBtn" disabled>Index Bundled movie.pdf</button>
+                            <span class="inline-feedback" id="ingestFeedback" role="status"></span>
+                        </div>
+                    </div>
+
+                    <div class="card job-card hidden" id="activeJobCard">
+                        <div class="card-header-row">
+                            <div>
+                                <h2 id="jobFileTitle">Indexing Job</h2>
+                                <p class="meta-line" id="jobMetaLine">—</p>
+                            </div>
+                            <div class="job-header-actions">
+                                <span class="badge" id="jobStatusBadge">queued</span>
+                                <button type="button" class="primary-btn small hidden" id="resumeActiveJobBtn">↻ Resume Job</button>
+                            </div>
+                        </div>
+
+                        <div class="stepper" id="ingestStepper">
+                            <div class="step" data-stage="parsing">1. Parse</div>
+                            <div class="step" data-stage="extracting">2. Extract</div>
+                            <div class="step" data-stage="graph">3. Neo4j</div>
+                            <div class="step" data-stage="vector">4. Pinecone</div>
+                            <div class="step" data-stage="completed">5. Done</div>
+                        </div>
+
+                        <div class="progress-wrap">
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="jobProgressFill"></div>
+                            </div>
+                            <div class="progress-meta">
+                                <span id="jobProgressMessage">Waiting…</span>
+                                <span id="jobProgressPct">0%</span>
+                            </div>
+                        </div>
+
+                        <div class="kpi-mini-grid">
+                            <div class="mini-stat">
+                                <span class="mini-label">Chunks</span>
+                                <strong id="statChunks">0 / 0</strong>
+                            </div>
+                            <div class="mini-stat">
+                                <span class="mini-label">Movies Extracted</span>
+                                <strong id="statExtracted">0</strong>
+                            </div>
+                            <div class="mini-stat">
+                                <span class="mini-label">Neo4j Merged</span>
+                                <strong id="statGraph">0 / 0</strong>
+                            </div>
+                            <div class="mini-stat">
+                                <span class="mini-label">Pinecone Upserted</span>
+                                <strong id="statVector">0 / 0</strong>
+                            </div>
+                        </div>
+
+                        <div class="log-console" id="jobLogConsole" aria-label="Ingestion logs"></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header-row">
+                            <h2>Recent Ingestion Jobs</h2>
+                            <span class="meta-line">Checkpoints stored in <code>data/checkpoints/</code></span>
+                        </div>
+                        <div id="jobsListContainer" class="jobs-list">
+                            <p class="empty-state">No ingestion jobs yet. Upload a PDF above to get started.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 3: DB & System Status -->
+            <section class="view-panel" id="view-status" aria-label="Database and System Status">
+                <header class="view-header">
+                    <div>
+                        <h1>DB &amp; System Status</h1>
+                        <p id="statusLastChecked">Live Neo4j, Pinecone, LLM gateway, and configuration readiness.</p>
+                    </div>
+                    <button type="button" class="secondary-btn" id="refreshStatsBtn">↻ Refresh status</button>
+                </header>
+
+                <div class="panel-scroll">
+                    <div class="kpi-grid">
+                        <div class="card kpi-card">
+                            <span class="kpi-label">Server Health</span>
+                            <strong class="kpi-value" id="kpiServerStatus">—</strong>
+                            <span class="kpi-sub" id="kpiServerUptime">Uptime: —</span>
+                        </div>
+                        <div class="card kpi-card">
+                            <span class="kpi-label">Neo4j Knowledge Graph</span>
+                            <strong class="kpi-value" id="kpiNeo4jNodes">—</strong>
+                            <span class="kpi-sub" id="kpiNeo4jRels">Relationships: —</span>
+                        </div>
+                        <div class="card kpi-card">
+                            <span class="kpi-label">Pinecone Vector Store</span>
+                            <strong class="kpi-value" id="kpiPineconeVectors">—</strong>
+                            <span class="kpi-sub" id="kpiPineconeDim">Dimension: —</span>
+                        </div>
+                        <div class="card kpi-card">
+                            <span class="kpi-label">LLM Gateway</span>
+                            <strong class="kpi-value" id="kpiLlmModel">—</strong>
+                            <span class="kpi-sub" id="kpiLlmMeta">—</span>
+                        </div>
+                    </div>
+
+                    <div class="two-col-grid">
+                        <div class="card">
+                            <div class="card-header-row">
+                                <h2>Neo4j Node Breakdown</h2>
+                                <span class="meta-line" id="neo4jLatency">—</span>
+                            </div>
+                            <div id="neo4jBreakdown" class="breakdown-list">
+                                <p class="empty-state">Loading graph metrics…</p>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header-row">
+                                <h2>Service &amp; Config Readiness</h2>
+                                <span class="meta-line">Secrets never exposed</span>
+                            </div>
+                            <div id="readinessList" class="readiness-list">
+                                <p class="empty-state">Checking configuration…</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

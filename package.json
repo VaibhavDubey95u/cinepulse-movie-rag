@@ -1,0 +1,26 @@
+{
+  "name": "cinepulse-ai",
+  "version": "1.0.0",
+  "description": "CinePulse AI — Graph-Augmented Movie Recommendation Engine",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@google/genai": "^2.24.0",
+    "@langchain/core": "^1.2.12",
+    "@langchain/google-genai": "^2.3.2",
+    "@pinecone-database/pinecone": "^9.0.0",
+    "dotenv": "^18.0.3",
+    "express": "^5.2.1",
+    "multer": "^2.5.0",
+    "neo4j-driver": "^6.2.0",
+    "openai": "^7.23.0",
+    "pdf-parse": "^1.1.1"
+  }
+}

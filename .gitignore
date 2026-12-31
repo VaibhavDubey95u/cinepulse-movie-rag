@@ -1,0 +1,28 @@
+# Environment variables & secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Uploaded PDFs & ingestion checkpoints
+uploads/
+data/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Local / OS / editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+dist/
+coverage/
+*.tmp
+*.bak

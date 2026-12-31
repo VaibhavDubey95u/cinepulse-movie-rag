@@ -1,0 +1,13 @@
+node_modules
+.env
+.env.*
+!.env.example
+uploads
+data
+.git
+.gitignore
+*.log
+npm-debug.log*
+.vscode
+.idea
+notion-*.pdf
