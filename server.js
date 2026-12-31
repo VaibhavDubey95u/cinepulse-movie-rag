@@ -404,6 +404,17 @@ async function runChatPipeline(
   };
 }
 
+// Normalize accidental duplicate leading slashes (e.g., //healthz -> /healthz)
+app.use((req, _res, next) => {
+  if (req.url.startsWith("//")) {
+    const qIdx = req.url.indexOf("?");
+    const rawPath = qIdx >= 0 ? req.url.slice(0, qIdx) : req.url;
+    const query = qIdx >= 0 ? req.url.slice(qIdx) : "";
+    req.url = rawPath.replace(/^\/+/, "/") + query;
+  }
+  next();
+});
+
 // ── CORS Allowlist Middleware ──
 app.use((req, res, next) => {
   const origin = req.headers.origin;
@@ -436,7 +447,8 @@ app.use(express.json({ limit: "64kb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 // ── Health & Readiness Endpoint (lightweight for Render / Docker) ──
-app.get("/healthz", (_req, res) => {
+app.get(["/healthz", "/api/health"], (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
   const config = getConfigReadiness();
   res.status(200).json({
     status: "ok",

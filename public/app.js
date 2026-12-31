@@ -53,6 +53,21 @@ const neo4jLatency = document.getElementById('neo4jLatency');
 const neo4jBreakdown = document.getElementById('neo4jBreakdown');
 const readinessList = document.getElementById('readinessList');
 
+// ── API URL Helper (prevents trailing/double-slash bugs like //healthz) ──
+function apiUrl(pathname) {
+    const base =
+        typeof window.CINEPULSE_API_BASE === 'string'
+            ? window.CINEPULSE_API_BASE.trim().replace(/\/+$/, '')
+            : '';
+    const cleanPath = `/${String(pathname || '').replace(/^\/+/, '')}`;
+    return `${base}${cleanPath}`;
+}
+
+function setSidebarHealth(state, text) {
+    sidebarHealthDot.className = `status-dot ${state}`;
+    sidebarHealthText.textContent = text;
+}
+
 // ── State ──
 const STREAM_IDLE_TIMEOUT_MS = 45000; // Resets on every SSE chunk or keepalive heartbeat
 const MAX_CLIENT_PDF_MB = 15;
@@ -172,6 +187,7 @@ function switchView(viewName) {
 
     if (viewName === 'studio') loadJobs();
     if (viewName === 'status') loadSystemStats();
+    pingHealth();
 }
 
 navBtns.forEach((btn) => {
@@ -372,7 +388,7 @@ async function handleQuery(rawQuery, { appendUserBubble = true } = {}) {
     resetIdleTimer();
 
     try {
-        const response = await fetch('/api/chat/stream', {
+        const response = await fetch(apiUrl('/api/chat/stream'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ query }),
@@ -624,7 +640,7 @@ function closeJobStream() {
 function watchJobEvents(jobId) {
     closeJobStream();
     currentWatchedJobId = jobId;
-    const es = new EventSource(`/api/ingest/${encodeURIComponent(jobId)}/events`);
+    const es = new EventSource(apiUrl(`/api/ingest/${encodeURIComponent(jobId)}/events`));
     activeEventSource = es;
 
     es.addEventListener('snapshot', (e) => {
@@ -687,7 +703,7 @@ async function startUploadIngest() {
         const formData = new FormData();
         formData.append('file', selectedFile);
 
-        const res = await fetch('/api/ingest/start', {
+        const res = await fetch(apiUrl('/api/ingest/start'), {
             method: 'POST',
             body: formData,
         });
@@ -716,7 +732,7 @@ async function startSampleIngest() {
     startSampleBtn.disabled = true;
     setIngestFeedback('Starting bundled movie.pdf job…');
     try {
-        const res = await fetch('/api/ingest/start', {
+        const res = await fetch(apiUrl('/api/ingest/start'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ useBundledSample: true }),
@@ -738,7 +754,7 @@ async function startSampleIngest() {
 async function resumeJob(jobId) {
     setIngestFeedback(`Resuming ${jobId}…`);
     try {
-        const res = await fetch('/api/ingest/start', {
+        const res = await fetch(apiUrl('/api/ingest/start'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ resumeJobId: jobId }),
@@ -759,7 +775,7 @@ async function resumeJob(jobId) {
 
 async function loadJobs() {
     try {
-        const res = await fetch('/api/ingest/jobs');
+        const res = await fetch(apiUrl('/api/ingest/jobs'));
         if (!res.ok) return;
         const data = await res.json();
 
@@ -869,9 +885,17 @@ function addReadinessRow(name, detail, statusClass, statusLabel) {
 async function loadSystemStats() {
     refreshStatsBtn.disabled = true;
     try {
-        const res = await fetch('/api/stats');
+        const res = await fetch(apiUrl('/api/stats'), { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
+
+        if (data.status === 'healthy') {
+            setSidebarHealth('ok', 'Server Online');
+        } else if (data.neo4j?.ok || data.pinecone?.ok) {
+            setSidebarHealth('warn', 'Partial Service');
+        } else {
+            setSidebarHealth('warn', 'Config Incomplete');
+        }
 
         statusLastChecked.textContent = `Last checked: ${new Date(data.timestamp).toLocaleTimeString()} · Node ${data.nodeVersion}`;
         kpiServerStatus.textContent = data.status === 'healthy' ? 'Healthy' : 'Degraded';
@@ -979,19 +1003,47 @@ async function loadSystemStats() {
 
 refreshStatsBtn.addEventListener('click', loadSystemStats);
 
-// ── Sidebar Lightweight Health Ping ──
+// ── Sidebar Lightweight Health Ping (handles non-JSON /healthz & falls back to /api/stats) ──
 async function pingHealth() {
     try {
-        const res = await fetch('/healthz');
-        if (!res.ok) throw new Error('healthz failed');
-        const data = await res.json();
-        const allConfigured = Object.values(data.configured || {}).every(Boolean);
-        sidebarHealthDot.className = `status-dot ${allConfigured ? 'ok' : 'warn'}`;
-        sidebarHealthText.textContent = allConfigured ? 'Server Online' : 'Config Incomplete';
+        const res = await fetch(apiUrl('/healthz'), { cache: 'no-store' });
+        if (res.ok) {
+            const contentType = res.headers.get('content-type') || '';
+            if (contentType.includes('application/json')) {
+                const data = await res.json().catch(() => null);
+                if (data?.configured) {
+                    const allConfigured = Object.values(data.configured).every(Boolean);
+                    setSidebarHealth(
+                        allConfigured ? 'ok' : 'warn',
+                        allConfigured ? 'Server Online' : 'Config Incomplete'
+                    );
+                    return;
+                }
+            }
+            // Any HTTP 200 from /healthz (even plain-text proxy reply) means server is online
+            setSidebarHealth('ok', 'Server Online');
+            return;
+        }
     } catch {
-        sidebarHealthDot.className = 'status-dot err';
-        sidebarHealthText.textContent = 'Server Offline';
+        // Fall through to /api/stats check
     }
+
+    try {
+        const statsRes = await fetch(apiUrl('/api/stats'), { cache: 'no-store' });
+        if (statsRes.ok) {
+            const stats = await statsRes.json().catch(() => null);
+            if (stats?.status === 'healthy' || stats?.neo4j?.ok || stats?.pinecone?.ok) {
+                setSidebarHealth('ok', 'Server Online');
+            } else {
+                setSidebarHealth('warn', 'Config Incomplete');
+            }
+            return;
+        }
+    } catch {
+        // Both probes failed
+    }
+
+    setSidebarHealth('err', 'Server Offline');
 }
 
 pingHealth();
